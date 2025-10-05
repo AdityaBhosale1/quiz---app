@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Quiz App</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#f0f0f0;display:flex;justify-content:center;align-items:center;height:100vh;transition:0.5s;}
+body.dark{background:#222;color:#fff;}
+.quiz-container{background:#fff;padding:20px;border-radius:12px;width:90%;max-width:500px;text-align:center;box-shadow:0 0 15px rgba(0,0,0,0.2);position:relative;}
+body.dark .quiz-container{background:#333;color:#fff;}
+h1{margin-bottom:10px;}
+#timer{font-weight:bold;margin-bottom:10px;}
+#progress{width:100%;height:12px;background:#ddd;border-radius:6px;margin-bottom:15px;overflow:hidden;}
+#progress-bar{height:100%;width:0%;background:#28a745;border-radius:6px;transition:0.5s;}
+.option{margin:8px 0;padding:12px;border:1px solid #ddd;border-radius:6px;cursor:pointer;}
+.option.correct{background:#d4edda;border-color:#28a745;}
+.option.wrong{background:#f8d7da;border-color:#dc3545;}
+.shake{animation:shake 0.3s;}
+@keyframes shake{0%{transform:translateX(0);}25%{transform:translateX(-5px);}50%{transform:translateX(5px);}75%{transform:translateX(-5px);}100%{transform:translateX(0);}}
+button{margin-top:12px;padding:10px 16px;border:none;background:#007BFF;color:#fff;border-radius:6px;cursor:pointer;transition:0.3s;}
+button:hover{background:#0056b3;}
+#result{margin-top:15px;font-weight:bold;}
+#restart-btn,#download-cert{display:none;background:#FF5722;}
+#dark-mode-btn{position:absolute;top:10px;right:10px;padding:6px 10px;background:#555;color:#fff;border:none;border-radius:6px;cursor:pointer;}
+canvas{position:fixed;top:0;left:0;pointer-events:none;z-index:0;}
+.share-buttons{margin-top:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;}
+.share-buttons button{padding:6px 10px;border:none;border-radius:6px;cursor:pointer;color:#fff;font-weight:bold;}
+.share-whatsapp{background:#25D366;}
+.share-twitter{background:#1DA1F2;}
+.share-facebook{background:#3b5998;}
+.add-question{margin-top:15px;}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div class="quiz-container">
+<h1>Ultimate Quiz</h1>
+<button id="dark-mode-btn">Dark Mode</button>
+<div id="timer">Time: 15s</div>
+<div id="progress"><div id="progress-bar"></div></div>
+<div id="question"></div>
+<div id="answers"></div>
+<button id="next-btn" style="display:none;">Next</button>
+<button id="restart-btn">Restart Quiz</button>
+<div id="result"></div>
+<button id="download-cert">Download Certificate</button>
+<div class="share-buttons" id="share-buttons" style="display:none;">
+<button class="share-whatsapp">WhatsApp</button>
+<button class="share-twitter">Twitter</button>
+<button class="share-facebook">Facebook</button>
+</div>
+
+<div class="add-question">
+<input type="text" id="new-q" placeholder="Enter question" style="width:70%;padding:6px;">
+<input type="text" id="new-ans" placeholder="Enter options comma separated" style="width:70%;padding:6px;margin-top:4px;">
+<input type="number" id="new-correct" placeholder="Correct index (0...)" style="width:70%;padding:6px;margin-top:4px;">
+<button id="add-q-btn">Add Question</button>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<script>
+// ===== Questions 20+ =====
+let questions=[
+{question:"HTML stands for?",answers:["Hyper Text Markup Language","Home Tool","High Tech","None"],correct:0},
+{question:"CSS is for?",answers:["Styling","Programming","Database","Server"],correct:0},
+{question:"JS runs where?",answers:["Browser","Server","Both","None"],correct:2},
+{question:"Capital of India?",answers:["Delhi","Mumbai","Chennai","Kolkata"],correct:0},
+{question:"2+2=?",answers:["3","4","5","22"],correct:1},
+{question:"Father of Computers?",answers:["Charles Babbage","Alan Turing","Tim Berners-Lee","Edsger Dijkstra"],correct:0},
+{question:"HTTP stands for?",answers:["Hyper Text Transfer Protocol","High Text","Home Transfer","Hyper Tool"],correct:0},
+{question:"Which company created Java?",answers:["Sun Microsystems","Microsoft","Apple","Google"],correct:0},
+{question:"Which HTML tag for image?",answers:["<img>","<image>","<photo>","<pic>"],correct:0},
+{question:"Python created by?",answers:["Guido van Rossum","James Gosling","Dennis Ritchie","Bjarne Stroustrup"],correct:0},
+{question:"Which tag for paragraph?",answers:["<p>","<para>","<pg>","<paragraph>"],correct:0},
+{question:"CSS stands for?",answers:["Cascading Style Sheets","Computer Style Sheets","Creative Style Sheets","Colorful Style Sheets"],correct:0},
+{question:"Bootstrap is?",answers:["CSS Framework","JS Library","Database","Language"],correct:0},
+{question:"First search engine?",answers:["AltaVista","Google","Yahoo","Bing"],correct:0},
+{question:"JS stands for?",answers:["Java Script","JavaScript","Just Script","None"],correct:1},
+{question:"Symbol for id in CSS?",answers:[".","#","*","$"],correct:1},
+{question:"JavaScript is?",answers:["Server Side","Client Side","Both","None"],correct:2},
+{question:"Which is programming language?",answers:["HTML","CSS","Python","Photoshop"],correct:2},
+{question:"HTML page extension?",answers:[".html",".htm",".txt",".xml"],correct:0},
+{question:"2+3*2=?",answers:["10","8","12","None"],correct:0},
+{question:"Light travels at?",answers:["3x10^8 m/s","5x10^6 m/s","1x10^7 m/s","None"],correct:0}
+];
+
+// ===== Variables =====
+let currentQ=0,score=0,answered=false,time=15,timer;
+const questionEl=document.getElementById("question");
+const answersEl=document.getElementById("answers");
+const nextBtn=document.getElementById("next-btn");
+const restartBtn=document.getElementById("restart-btn");
+const resultEl=document.getElementById("result");
+const timerEl=document.getElementById("timer");
+const progressBar=document.getElementById("progress-bar");
+const darkBtn=document.getElementById("dark-mode-btn");
+const downloadBtn=document.getElementById("download-cert");
+const shareDiv=document.getElementById("share-buttons");
+
+// ===== Sounds =====
+const correctSound=new Audio('https://www.soundjay.com/buttons/sounds/button-3.mp3');
+const wrongSound=new Audio('https://www.soundjay.com/buttons/sounds/button-10.mp3');
+const beepSound=new Audio('https://www.soundjay.com/buttons/sounds/beep-07.mp3');
+
+// ===== Functions =====
+function shuffleArray(arr){return arr.sort(()=>Math.random()-0.5);}
+function updateProgress(){progressBar.style.width=((currentQ/questions.length)*100)+"%";}
+function startTimer(){time=15; timerEl.textContent=`Time: ${time}s`; clearInterval(timer); timer=setInterval(()=>{time--; timerEl.textContent=`Time: ${time}s`; if(time===5){beepSound.play();} if(time<=0){clearInterval(timer); showCorrectAnswer(); nextBtn.style.display="block";}},1000);}
+function loadQuestion(){answered=false; clearInterval(timer); startTimer(); updateProgress(); const q=questions[currentQ]; questionEl.textContent=q.question; answersEl.innerHTML=""; q.answers.forEach((a,i)=>{let btn=document.createElement("div");btn.textContent=a;btn.classList.add("option");btn.onclick=()=>checkAnswer(i,btn);answersEl.appendChild(btn);}); nextBtn.style.display="none";}
+function checkAnswer(i,btn){if(answered)return; answered=true; clearInterval(timer); const correctIndex=questions[currentQ].correct; if(i===correctIndex){btn.classList.add("correct"); score++; correctSound.play();} else{btn.classList.add("wrong","shake"); setTimeout(()=>btn.classList.remove("shake"),300); answersEl.children[correctIndex].classList.add("correct"); wrongSound.play();} nextBtn.style.display="block";}
+function showCorrectAnswer(){const correctIndex=questions[currentQ].correct; answersEl.children[correctIndex].classList.add("correct");}
+function showResult(){questionEl.style.display="none"; answersEl.style.display="none"; nextBtn.style.display="none"; restartBtn.style.display="block"; timerEl.style.display="none"; progressBar.style.width="100%"; resultEl.textContent=`Score: ${score}/${questions.length}`; downloadBtn.style.display="block"; shareDiv.style.display="flex"; confetti({particleCount:100,spread:70,origin:{y:0.6}});}
+function downloadCertificate(){const { jsPDF }=window.jspdf; const doc=new jsPDF(); doc.setFontSize(22); doc.text("Quiz Certificate",105,50,{align:"center"}); doc.setFontSize(16); doc.text(`Score: ${score}/${questions.length}`,105,70,{align:"center"}); doc.text("Congratulations!",105,90,{align:"center"}); doc.save("Certificate.pdf");}
+
+// ===== Social Share =====
+document.querySelector('.share-whatsapp').onclick=()=>{window.open(`https://api.whatsapp.com/send?text=I scored ${score}/${questions.length} in this Quiz!`);}
+document.querySelector('.share-twitter').onclick=()=>{window.open(`https://twitter.com/intent/tweet?text=I scored ${score}/${questions.length} in this Quiz!`);}
+document.querySelector('.share-facebook').onclick=()=>{window.open(`https://www.facebook.com/sharer/sharer.php?u=&quote=I scored ${score}/${questions.length} in this Quiz!`);}
+
+// ===== Dynamic Add Question =====
+document.getElementById("add-q-btn").onclick=()=>{
+  const q=document.getElementById("new-q").value.trim();
+  const a=document.getElementById("new-ans").value.trim().split(",");
+  const c=parseInt(document.getElementById("new-correct").value);
+  if(q && a.length>=2 && !isNaN(c) && c<a.length){questions.push({question:q,answers:a,correct:c}); alert("Question added!"); document.getElementById("new-q").value=""; document.getElementById("new-ans").value=""; document.getElementById("new-correct").value="";}
+  else{alert("Invalid input!");}
+}
+
+// ===== Events =====
+nextBtn.onclick=()=>{currentQ++; if(currentQ<questions.length) loadQuestion(); else showResult();}
+restartBtn.onclick=()=>{currentQ=0; score=0; loadQuestion(); questionEl.style.display="block"; answersEl.style.display="block"; resultEl.textContent=""; downloadBtn.style.display="none"; restartBtn.style.display="none"; shareDiv.style.display="none"; timerEl.style.display="block";}
+darkBtn.onclick=()=>{document.body.classList.toggle("dark"); darkBtn.textContent=document.body.classList.contains("dark")?"Light Mode":"Dark Mode";}
+downloadBtn.onclick=downloadCertificate;
+
+// ===== Initialize =====
+questions.forEach(q=>{q.answers=shuffleArray(q.answers.slice());});
+loadQuestion();
+</script>
+</body>
+</html>
